@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpsLogger version="1.0">
+  <!-- Beispieldaten fuer GPS_Logger; Koordinaten sind absichtlich nicht erfunden. -->
+  <user>
+    <userId>REPLACE_WITH_SUPABASE_AUTH_UID</userId>
+    <username>REPLACE_WITH_USERNAME</username>
+    <email>REPLACE_WITH_USER_EMAIL</email>
+  </user>
+  <location>
+    <latitude unit="decimal-degrees">REPLACE_WITH_CURRENT_LATITUDE</latitude>
+    <longitude unit="decimal-degrees">REPLACE_WITH_CURRENT_LONGITUDE</longitude>
+    <accuracy unit="meters">REPLACE_WITH_BROWSER_ACCURACY</accuracy>
+    <capturedAt>2026-12-05T11:36:00+01:00</capturedAt>
+    <coordinateSystem>WGS84</coordinateSystem>
+    <source>Browser Geolocation API</source>
+    <status>awaiting_device_location</status>
+  </location>
+</gpsLogger>
