@@ -1,189 +1,110 @@
-/**
- * GPS_Logger - Supabase Datenbankzugriff
- * Objektorientierte Client-Implementierung für Browser (ES Modules).
- *
- * Voraussetzung:
- *   Supabase-Projekt URL und öffentlicher anon/publishable Key eintragen.
- *   SQL aus schema.sql einmalig im Supabase SQL Editor ausführen.
- *
- * Niemals den service_role Key im Browser verwenden!
- */
-import { createClient } from
-  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+-- GPS_Logger: Supabase PostgreSQL DDL
+-- Im Supabase Dashboard > SQL Editor einmalig ausführen.
+-- Benutzerauthentifizierung erfolgt über Supabase Auth (auth.users).
 
-export class SupabaseConnection {
-  #client;
-  #url;
-  #key;
+create extension if not exists pgcrypto;
 
-  constructor({ url, anonKey }) {
-    if (!url || !anonKey) {
-      throw new Error("SUPABASE_URL und SUPABASE_ANON_KEY müssen gesetzt sein.");
-    }
-    this.#url = url;
-    this.#key = anonKey;
-    this.#client = createClient(url, anonKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true
-      }
-    });
-  }
+-- Benutzerprofil; die UUID entspricht auth.users.id.
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text not null unique,
+  email text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
 
-  get client() {
-    return this.#client;
-  }
+-- GPS-Messwerte passend zu exampledata.xml und index.html.
+create table if not exists public.gps_positions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null default auth.uid()
+    references auth.users(id) on delete cascade,
+  latitude double precision not null
+    check (latitude between -90 and 90),
+  longitude double precision not null
+    check (longitude between -180 and 180),
+  accuracy double precision check (accuracy is null or accuracy >= 0),
+  altitude double precision,
+  speed double precision check (speed is null or speed >= 0),
+  heading double precision check (heading is null or heading >= 0 and heading < 360),
+  captured_at timestamptz not null default now(),
+  coordinate_system text not null default 'WGS84',
+  source text not null default 'Browser Geolocation API',
+  status text not null default 'recorded',
+  created_at timestamptz not null default now()
+);
 
-  async testConnection() {
-    const { data, error } = await this.#client.auth.getSession();
-    if (error) throw error;
-    return { connected: true, authenticated: Boolean(data.session), session: data.session };
-  }
+create index if not exists gps_positions_user_captured_idx
+  on public.gps_positions (user_id, captured_at desc);
 
-  async getCurrentUser() {
-    const { data, error } = await this.#client.auth.getUser();
-    if (error) throw error;
-    return data.user;
-  }
-}
+create index if not exists profiles_username_idx
+  on public.profiles (username);
 
-export class AuthService {
-  constructor(connection) {
-    this.db = connection.client;
-  }
+-- Profil automatisch beim Anlegen eines Auth-Benutzers erzeugen.
+create or replace function public.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  requested_username text;
+begin
+  requested_username := coalesce(
+    nullif(trim(new.raw_user_meta_data ->> 'username'), ''),
+    split_part(new.email, '@', 1)
+  );
 
-  async register({ email, password, username }) {
-    if (!email || !password || !username) {
-      throw new Error("E-Mail, Kennwort und Benutzername sind erforderlich.");
-    }
-    const { data, error } = await this.db.auth.signUp({
-      email,
-      password,
-      options: { data: { username: username.trim() } }
-    });
-    if (error) throw error;
-    return data;
-  }
+  insert into public.profiles (id, username, email)
+  values (new.id, requested_username, new.email)
+  on conflict (id) do update
+    set email = excluded.email;
 
-  async login({ email, password }) {
-    const { data, error } = await this.db.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-    return data;
-  }
+  return new;
+end;
+$$;
 
-  async logout() {
-    const { error } = await this.db.auth.signOut();
-    if (error) throw error;
-  }
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
 
-  async currentUser() {
-    const { data, error } = await this.db.auth.getUser();
-    if (error) throw error;
-    return data.user;
-  }
-}
+-- RLS aktivieren.
+alter table public.profiles enable row level security;
+alter table public.gps_positions enable row level security;
 
-export class GpsRepository {
-  constructor(connection, tableName = "gps_positions") {
-    this.db = connection.client;
-    this.table = tableName;
-  }
+-- Benutzer können nur das eigene Profil lesen und ändern.
+drop policy if exists "profiles_select_own" on public.profiles;
+create policy "profiles_select_own"
+  on public.profiles for select
+  to authenticated
+  using (id = (select auth.uid()));
 
-  /**
-   * Speichert eine Position. user_id wird serverseitig aus auth.uid()
-   * in der Datenbank gesetzt und darf nicht vom Browser vorgegeben werden.
-   */
-  async savePosition(position, source = "Browser Geolocation API") {
-    const user = await this.#requireUser();
-    const coords = position?.coords ?? position;
+drop policy if exists "profiles_update_own" on public.profiles;
+create policy "profiles_update_own"
+  on public.profiles for update
+  to authenticated
+  using (id = (select auth.uid()))
+  with check (id = (select auth.uid()));
 
-    const latitude = Number(coords.latitude);
-    const longitude = Number(coords.longitude);
-    if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
-        !Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
-      throw new Error("Ungültige GPS-Koordinaten.");
-    }
+-- GPS-Datensätze sind strikt auf den angemeldeten Benutzer beschränkt.
+drop policy if exists "gps_select_own" on public.gps_positions;
+create policy "gps_select_own"
+  on public.gps_positions for select
+  to authenticated
+  using (user_id = (select auth.uid()));
 
-    const record = {
-      latitude,
-      longitude,
-      accuracy: this.#nullableNumber(coords.accuracy),
-      altitude: this.#nullableNumber(coords.altitude),
-      speed: this.#nullableNumber(coords.speed),
-      heading: this.#nullableNumber(coords.heading),
-      captured_at: position?.timestamp
-        ? new Date(position.timestamp).toISOString()
-        : new Date().toISOString(),
-      coordinate_system: "WGS84",
-      source,
-      status: "recorded"
-    };
+drop policy if exists "gps_insert_own" on public.gps_positions;
+create policy "gps_insert_own"
+  on public.gps_positions for insert
+  to authenticated
+  with check (user_id = (select auth.uid()));
 
-    // user_id bewusst nicht mitsenden: Default auth.uid() in SQL.
-    const { data, error } = await this.db
-      .from(this.table)
-      .insert(record)
-      .select()
-      .single();
+drop policy if exists "gps_delete_own" on public.gps_positions;
+create policy "gps_delete_own"
+  on public.gps_positions for delete
+  to authenticated
+  using (user_id = (select auth.uid()));
 
-    if (error) throw error;
-    if (data.user_id !== user.id) {
-      throw new Error("Sicherheitsprüfung fehlgeschlagen: Benutzer stimmt nicht überein.");
-    }
-    return data;
-  }
-
-  async getRecentPositions(days = 14, limit = 5000) {
-    await this.#requireUser();
-    const safeDays = Math.max(1, Math.min(Number(days) || 14, 3650));
-    const safeLimit = Math.max(1, Math.min(Number(limit) || 5000, 10000));
-    const since = new Date(Date.now() - safeDays * 86400000).toISOString();
-
-    const { data, error } = await this.db
-      .from(this.table)
-      .select("*")
-      .gte("captured_at", since)
-      .order("captured_at", { ascending: false })
-      .limit(safeLimit);
-
-    if (error) throw error;
-    return data;
-  }
-
-  async deletePosition(id) {
-    await this.#requireUser();
-    const { data, error } = await this.db
-      .from(this.table)
-      .delete()
-      .eq("id", id)
-      .select()
-      .single();
-    if (error) throw error;
-    return data;
-  }
-
-  async #requireUser() {
-    const { data, error } = await this.db.auth.getUser();
-    if (error) throw error;
-    if (!data.user) throw new Error("Bitte zuerst anmelden.");
-    return data.user;
-  }
-
-  #nullableNumber(value) {
-    if (value === null || value === undefined || value === "") return null;
-    const number = Number(value);
-    return Number.isFinite(number) ? number : null;
-  }
-}
-
-// Projektkonfiguration: Werte im Supabase Dashboard unter Project Settings > API.
-export const supabaseConfig = Object.freeze({
-  url: "https://YOUR_PROJECT_ID.supabase.co",
-  anonKey: "YOUR_SUPABASE_PUBLISHABLE_OR_ANON_KEY"
-});
-
-// Direkt verwendbare Instanzen:
-export const connection = new SupabaseConnection(supabaseConfig);
-export const authService = new AuthService(connection);
-export const gpsRepository = new GpsRepository(connection);
+-- Keine direkte Änderung fremder GPS-Datensätze; Update-Policy nur bei Bedarf ergänzen.
+grant select, update on public.profiles to authenticated;
+grant select, insert, delete on public.gps_positions to authenticated;
