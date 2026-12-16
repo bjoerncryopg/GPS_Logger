@@ -10,6 +10,7 @@ import {
   isValidCoordinate,
   totalDistanceMeters,
 } from "../geo.js";
+import { groupEntriesBySession } from "../map.js";
 
 const berlin = { latitude: 52.520008, longitude: 13.404954 };
 const potsdam = { latitude: 52.400931, longitude: 13.059139 };
@@ -60,4 +61,15 @@ test("exportiert GPX und CSV", () => {
   assert.match(entriesToGpx(entries), /<trkpt lat="52\.520008" lon="13\.404954">/);
   assert.match(entriesToCsv(entries), /captured_at,latitude,longitude/);
   assert.match(entriesToCsv(entries), /52\.520008,13\.404954/);
+});
+
+test("gruppiert Kartenpunkte nach Tracking-Session", () => {
+  const groups = groupEntriesBySession([
+    { ...berlin, capturedAt: "2026-12-16T10:00:00.000Z", sessionId: "a" },
+    { ...potsdam, capturedAt: "2026-12-16T11:00:00.000Z", sessionId: "a" },
+    { ...berlin, capturedAt: "2026-12-16T12:00:00.000Z", sessionId: null },
+  ]);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0].entries.length, 2);
+  assert.equal(groups[1].sessionId, null);
 });
