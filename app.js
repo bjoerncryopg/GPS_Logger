@@ -8,6 +8,7 @@ import {
   totalDistanceMeters,
 } from "./geo.js";
 import { SupabaseSync } from "./supabase-sync.js";
+import { GpsMap } from "./map.js";
 
 const STORAGE_KEYS = {
   entries: "gps-logger.entries.v1",
@@ -65,6 +66,14 @@ const els = {
   cloudSync: $("cloud-sync"),
   cloudLogout: $("cloud-logout"),
   cloudStatus: $("cloud-status"),
+  map: $("map"),
+  mapShell: $("map-shell"),
+  mapStatus: $("map-status"),
+  loadMap: $("load-map-button"),
+  mapFollow: $("map-follow-button"),
+  mapRecenter: $("map-recenter-button"),
+  mapFit: $("map-fit-button"),
+  mapFullscreen: $("map-fullscreen-button"),
 };
 
 let entries = loadJson(STORAGE_KEYS.entries, []);
@@ -78,6 +87,13 @@ let sessionTimer = null;
 let wakeLockSentinel = null;
 let deferredInstallPrompt = null;
 const supabaseSync = new SupabaseSync();
+const gpsMap = new GpsMap(els.map, els.mapStatus, {
+  onFollowChange(follow) {
+    els.mapFollow.classList.toggle("is-active", follow);
+    els.mapFollow.setAttribute("aria-pressed", String(follow));
+    els.mapFollow.textContent = follow ? "◎ Folgen aktiv" : "◎ Folgen";
+  },
+});
 
 function loadJson(key, fallback) {
   try {
@@ -149,9 +165,11 @@ function renderLatest() {
   els.map.href = `https://www.openstreetmap.org/?mlat=${encodeURIComponent(latest.latitude)}&mlon=${encodeURIComponent(latest.longitude)}#map=17/${encodeURIComponent(latest.latitude)}/${encodeURIComponent(latest.longitude)}`;
   els.map.classList.remove("is-disabled");
   els.map.removeAttribute("aria-disabled");
+  gpsMap.updatePosition(latest);
 }
 
 function renderHistory() {
+  gpsMap.setEntries(entries);
   const sorted = [...entries].sort((a, b) => new Date(b.capturedAt) - new Date(a.capturedAt));
   els.entryCount.textContent = `${entries.length} ${entries.length === 1 ? "Punkt" : "Punkte"}`;
   els.totalDistance.textContent = formatDistance(totalDistanceMeters(entries));
@@ -532,6 +550,40 @@ function updateNetworkStatus() {
   els.network.textContent = navigator.onLine ? "Online" : "Offline · lokal aktiv";
 }
 
+els.loadMap.addEventListener("click", async () => {
+  els.loadMap.disabled = true;
+  els.loadMap.textContent = "Karte lädt …";
+  try {
+    await gpsMap.load();
+    gpsMap.setEntries(entries);
+    if (latest) gpsMap.updatePosition(latest, { center: true });
+    for (const button of [els.mapFollow, els.mapRecenter, els.mapFit, els.mapFullscreen]) {
+      button.disabled = false;
+    }
+    els.loadMap.textContent = "Karte geladen";
+    setMessage("Karte geladen. Position, Genauigkeit und Route werden jetzt visualisiert.", "success");
+  } catch (error) {
+    els.loadMap.disabled = false;
+    els.loadMap.textContent = "Karte erneut laden";
+    els.mapStatus.textContent = `Karte konnte nicht geladen werden: ${error.message || error} Prüfe deine Internetverbindung.`;
+    setMessage("Die Karte konnte nicht geladen werden. Tracking und Verlauf funktionieren weiterhin lokal.", "error");
+  }
+});
+els.mapFollow.addEventListener("click", () => {
+  gpsMap.setFollow(!gpsMap.follow, { center: !gpsMap.follow });
+});
+els.mapRecenter.addEventListener("click", () => {
+  gpsMap.setFollow(true, { center: true });
+  if (!latest) setMessage("Noch keine Position vorhanden. Ermittle zuerst deinen Standort.");
+});
+els.mapFit.addEventListener("click", () => {
+  gpsMap.setFollow(false);
+  if (!gpsMap.fitTrack()) setMessage("Noch keine Route vorhanden. Starte das Tracking oder speichere einen Punkt.");
+});
+els.mapFullscreen.addEventListener("click", async () => {
+  const ok = await gpsMap.toggleFullscreen(els.mapShell).catch(() => false);
+  if (!ok) setMessage("Vollbild wird auf diesem Gerät oder in diesem Browser nicht unterstützt.", "error");
+});
 els.locate.addEventListener("click", locateOnce);
 els.tracking.addEventListener("click", () => (tracking ? stopTracking() : startTracking()));
 els.save.addEventListener("click", () => {
