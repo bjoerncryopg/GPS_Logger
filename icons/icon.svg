@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GPS Logger">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16324f"/>
+      <stop offset="1" stop-color="#080e1b"/>
+    </linearGradient>
+    <linearGradient id="pin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8ff5cf"/>
+      <stop offset="1" stop-color="#2fd79a"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="256" r="172" fill="none" stroke="#31516a" stroke-width="3"/>
+  <circle cx="256" cy="256" r="122" fill="none" stroke="#263650" stroke-width="3" stroke-dasharray="8 14"/>
+  <path d="M256 92c-72 0-130 57-130 128 0 96 130 200 130 200s130-104 130-200c0-71-58-128-130-128z" fill="url(#pin)"/>
+  <circle cx="256" cy="220" r="54" fill="#0b1220"/>
+  <circle cx="256" cy="220" r="25" fill="#eef4ff"/>
+  <path d="M256 52v42M256 418v42M52 256h42M418 256h42" stroke="#62e6b5" stroke-width="14" stroke-linecap="round"/>
+</svg>

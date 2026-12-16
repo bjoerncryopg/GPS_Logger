@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GPS Logger">
+  <rect width="512" height="512" fill="#0b1220"/>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#31516a" stroke-width="3"/>
+  <path d="M256 116c-62 0-112 49-112 110 0 82 112 172 112 172s112-90 112-172c0-61-50-110-112-110z" fill="#62e6b5"/>
+  <circle cx="256" cy="226" r="46" fill="#0b1220"/>
+  <circle cx="256" cy="226" r="21" fill="#eef4ff"/>
+</svg>

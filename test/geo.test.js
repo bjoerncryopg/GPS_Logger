@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  entriesToCsv,
+  entriesToGpx,
+  formatDistance,
+  formatDuration,
+  haversineMeters,
+  isValidCoordinate,
+  totalDistanceMeters,
+} from "../geo.js";
+
+const berlin = { latitude: 52.520008, longitude: 13.404954 };
+const potsdam = { latitude: 52.400931, longitude: 13.059139 };
+
+test("validiert Koordinatenbereiche", () => {
+  assert.equal(isValidCoordinate(52.52, 13.4), true);
+  assert.equal(isValidCoordinate(91, 13.4), false);
+  assert.equal(isValidCoordinate(52.52, 181), false);
+  assert.equal(isValidCoordinate(Number.NaN, 13.4), false);
+});
+
+test("berechnet die Entfernung Berlin–Potsdam plausibel", () => {
+  const distance = haversineMeters(berlin, potsdam);
+  assert.ok(distance > 25_000 && distance < 29_000, `Unerwartete Distanz: ${distance}`);
+});
+
+test("verbindet nur Punkte derselben Session", () => {
+  const entries = [
+    { ...berlin, capturedAt: "2026-12-16T10:00:00.000Z", sessionId: "a" },
+    { ...potsdam, capturedAt: "2026-12-16T11:00:00.000Z", sessionId: "a" },
+    { ...berlin, capturedAt: "2026-12-16T12:00:00.000Z", sessionId: "b" },
+  ];
+  const total = totalDistanceMeters(entries);
+  assert.ok(total > 25_000 && total < 29_000);
+});
+
+test("formatiert Strecke und Dauer auf Deutsch", () => {
+  assert.equal(formatDistance(850), "850 m");
+  assert.equal(formatDistance(12_340), "12,34 km");
+  assert.equal(formatDuration(65_000), "1:05");
+  assert.equal(formatDuration(3_665_000), "1:01:05");
+});
+
+test("exportiert GPX und CSV", () => {
+  const entries = [
+    {
+      ...berlin,
+      accuracy: 5,
+      altitude: 34,
+      speed: 1.4,
+      heading: 90,
+      capturedAt: "2026-12-16T10:00:00.000Z",
+      source: "Test",
+      sessionId: "a",
+      synced: false,
+    },
+  ];
+  assert.match(entriesToGpx(entries), /<trkpt lat="52\.520008" lon="13\.404954">/);
+  assert.match(entriesToCsv(entries), /captured_at,latitude,longitude/);
+  assert.match(entriesToCsv(entries), /52\.520008,13\.404954/);
+});
