@@ -46,7 +46,7 @@ eigenen Standortdaten abzugeben.
 | ▶️ Tracking | Live-Aufzeichnung mit Session-Dauer, Mindestabstand und Genauigkeitsfilter |
 | 🧭 Verlauf | Lokale Punktliste, Gesamtstrecke, Einzelpunkte löschen, Verlauf leeren |
 | 💾 Export | GPX, CSV und JSON direkt aus der App |
-| 🗺️ Karte | Aktuelle Position in OpenStreetMap öffnen |
+| 🗺️ Karte | Eingebettete Live-Karte mit Position, Genauigkeitskreis, Route, Folgen/Zentrieren, Ebenen und Vollbild; externer Kartenlink zusätzlich verfügbar |
 | 📱 Installation | Als PWA auf Mobilgeräten und Desktop installierbar |
 | 🔌 Offline | App-Shell offline verfügbar; Aufzeichnung bleibt lokal möglich |
 | 🔐 Cloud-Sync | Optionaler Supabase-Login, Upload lokaler Punkte, Abruf der letzten 14 Tage |
@@ -236,6 +236,7 @@ flowchart LR
 | [`styles.css`](styles.css) | Responsives Designsystem, Dark/Light Mode |
 | [`app.js`](app.js) | Standort, Tracking, Verlauf, Export, Installation, UI-Logik |
 | [`geo.js`](geo.js) | Entfernungen, Formatierung, GPX-/CSV-Erzeugung |
+| [`map.js`](map.js) | Eingebettete Karte, Route, Genauigkeitskreis und Kartensteuerung |
 | [`supabase-sync.js`](supabase-sync.js) | Optionaler, dynamisch geladener Cloud-Sync |
 | [`manifest.webmanifest`](manifest.webmanifest) | PWA-Installation und App-Metadaten |
 | [`service-worker.js`](service-worker.js) | Offline-Cache der App-Oberfläche |
@@ -243,6 +244,11 @@ flowchart LR
 | [`Schema.sql`](Schema.sql) | Supabase-Tabellen, Trigger und RLS |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Designprinzipien, Farben, Komponenten, Responsive-Regeln |
 | [`test/geo.test.js`](test/geo.test.js) | Automatisierte Tests der Geo-Logik |
+
+Die eingebettete Karte wird aus Datenschutzgründen erst nach einem
+ausdrücklichen Klick auf „Karte laden“ aktiviert. Erst dann werden
+Kartenkacheln vom gewählten Anbieter abgerufen; gespeicherte GPS-Punkte
+werden nicht an den Kartenanbieter gesendet.
 
 Die früheren Dateien `Login.html`, `DB Connection.js`, `Readme_02.md`,
 `exampledata.xml` und `gps_logger_last_14_days.sql` bleiben als bisherige
@@ -276,7 +282,7 @@ Breakpoints und Barrierefreiheit stehen in
 - [x] Optionaler Supabase-Sync mit RLS
 - [x] Design- und Architekturdokumentation
 - [ ] GitHub Pages aktivieren und auf echten Geräten testen
-- [ ] Kartenansicht mit aufgezeichneter Route
+- [x] Kartenansicht mit aufgezeichneter Route
 - [ ] Native Android-/iOS-Projekte erzeugen
 - [ ] Natives Hintergrund-Tracking mit klaren Berechtigungsdialogen
 - [ ] Import von GPX-Dateien
