@@ -32,6 +32,13 @@
     </div>
   </header>
 
+  <nav class="quick-nav" aria-label="Schnellnavigation">
+    <a href="#position-heading">Position &amp; Karte</a>
+    <a href="#history-panel">Verlauf</a>
+    <a href="#settings-panel">Einstellungen</a>
+    <a href="#cloud-panel">Cloud</a>
+  </nav>
+
   <main id="main" class="layout">
     <section class="panel panel-hero" aria-labelledby="position-heading">
       <div class="panel-head">
@@ -68,6 +75,30 @@
         <article class="metric"><span class="metric-label">Letzte Aktualisierung</span><strong id="timestamp">–</strong></article>
       </div>
 
+      <section class="map-card" aria-labelledby="map-heading">
+        <div class="map-head">
+          <div>
+            <h3 id="map-heading">Live-Karte &amp; Route</h3>
+            <p id="map-status" role="status" aria-live="polite">Karte ist noch nicht geladen. So bleiben Standortdaten lokal, bis du die Karte ausdrücklich öffnest.</p>
+          </div>
+          <button id="load-map-button" class="button button-primary" type="button">Karte laden</button>
+        </div>
+        <div id="map-shell" class="map-shell">
+          <div id="map" class="map" role="application" aria-label="Interaktive Karte mit aktueller Position und aufgezeichneter Route"></div>
+          <div id="map-placeholder" class="map-placeholder">
+            <strong>Deine Route auf einen Blick</strong>
+            <span>Position, Genauigkeitskreis, Start, Ende und Track-Linie erscheinen hier.</span>
+          </div>
+          <div class="map-controls" aria-label="Kartensteuerung">
+            <button id="map-follow-button" class="map-control is-active" type="button" aria-pressed="true" disabled>◎ Folgen</button>
+            <button id="map-recenter-button" class="map-control" type="button" disabled>⌖ Zentrieren</button>
+            <button id="map-fit-button" class="map-control" type="button" disabled>⛶ Route zeigen</button>
+            <button id="map-fullscreen-button" class="map-control" type="button" disabled>Vollbild</button>
+          </div>
+        </div>
+        <p class="map-privacy">Beim Laden der Karte werden Kartenkacheln vom gewählten Anbieter abgerufen. Deine gespeicherten GPS-Punkte werden dabei nicht an den Kartenanbieter gesendet.</p>
+      </section>
+
       <div class="actions">
         <button id="locate-button" class="button button-primary" type="button">◎ Standort ermitteln</button>
         <button id="tracking-button" class="button button-secondary" type="button">▶ Tracking starten</button>
@@ -81,7 +112,7 @@
       </p>
     </section>
 
-    <section class="panel" aria-labelledby="stats-heading">
+    <section id="history-panel" class="panel" aria-labelledby="stats-heading">
       <div class="panel-head">
         <div>
           <p class="eyebrow">Aufzeichnung</p>
@@ -107,7 +138,7 @@
       <p id="history-empty" class="empty">Noch keine Punkte gespeichert. Starte das Tracking oder speichere einen einzelnen Standort.</p>
     </section>
 
-    <section class="panel" aria-labelledby="settings-heading">
+    <section id="settings-panel" class="panel" aria-labelledby="settings-heading">
       <p class="eyebrow">Einstellungen</p>
       <h2 id="settings-heading">Aufnahmeverhalten</h2>
 
@@ -130,7 +161,7 @@
       <p class="hint">Hinweis: Browser und PWA-Apps zeichnen zuverlässig im Vordergrund auf. Für dauerhaftes Hintergrund-Tracking ist der vorbereitete native Capacitor-Build der nächste Schritt.</p>
     </section>
 
-    <section class="panel" aria-labelledby="cloud-heading">
+    <section id="cloud-panel" class="panel" aria-labelledby="cloud-heading">
       <p class="eyebrow">Optional</p>
       <h2 id="cloud-heading">Supabase-Synchronisierung</h2>
       <p class="hint">
