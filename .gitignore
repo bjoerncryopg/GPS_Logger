@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+
+# Native Capacitor-Projekte werden lokal erzeugt und können bei Bedarf
+# bewusst in ein eigenes Repository bzw. einen eigenen Branch aufgenommen werden.
+android/
+ios/
