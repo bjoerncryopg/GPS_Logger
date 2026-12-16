@@ -1,10 +1,11 @@
-const CACHE_NAME = "gps-logger-v1";
+const CACHE_NAME = "gps-logger-v2";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
   "./app.js",
   "./geo.js",
+  "./map.js",
   "./supabase-sync.js",
   "./manifest.webmanifest",
   "./icons/icon.svg",
