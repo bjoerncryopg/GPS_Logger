@@ -246,9 +246,27 @@ bleiben identisch.
 
 Geplante Design-Erweiterungen:
 
-1. Routenkarte als eigener, optionaler Ansichtsmodus
+1. Routenkarte weiter verfeinern (Offline-Kacheln nur nach Datenschutz- und Lizenzprüfung)
 2. Session-Detailseite mit Höhenprofil und Geschwindigkeit
 3. PNG-Icon-Set für native Stores
 4. Screenshots für README und Store-Einträge auf echten Geräten
 5. optionale Kompassansicht, sobald Geräteorientierung zuverlässig
    und berechtigungskonform eingebunden werden kann
+
+
+## 13. Karten- und Bedienoptimierung
+
+- Die Karte ist ein zentrales, großes Element der Positionsansicht.
+- Sie lädt erst nach ausdrücklicher Aktion, damit keine Kartenanfragen vor
+  einer bewussten Entscheidung entstehen.
+- Aktuelle Position, Genauigkeitskreis, Route, Start und Ende sind farblich
+  und durch Popups unterscheidbar.
+- Folgen, Zentrieren, Route zeigen und Vollbild sind große, beschriftete
+  Touch-Ziele über der Karte.
+- Manuelles Verschieben der Karte deaktiviert den Folgen-Modus, statt die
+  Nutzerin oder den Nutzer zu „übersteuern“.
+- Standard-, Topografie- und Satellitenebene sind über die Ebenensteuerung
+  erreichbar.
+- Auf kleinen Bildschirmen bleibt die Hauptaktionsleiste sticky am unteren
+  Rand erreichbar; eine Schnellnavigation verbindet Position, Verlauf,
+  Einstellungen und Cloud.
