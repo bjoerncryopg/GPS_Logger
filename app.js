@@ -10,11 +10,13 @@ import {
 import { SupabaseSync } from "./supabase-sync.js";
 import { GpsMap } from "./map.js";
 import { isBackgroundAvailable, startBackgroundWatcher, stopBackgroundWatcher } from "./background.js";
+import { compressPhoto, createPlace, placesToGpx, placesToJson } from "./places.js";
 
 const STORAGE_KEYS = {
   entries: "gps-logger.entries.v1",
   settings: "gps-logger.settings.v1",
   cloud: "gps-logger.cloud-config.v1",
+  places: "gps-logger.places.v1",
 };
 
 const DEFAULT_SETTINGS = {
@@ -77,9 +79,17 @@ const els = {
   mapRecenter: $("map-recenter-button"),
   mapFit: $("map-fit-button"),
   mapFullscreen: $("map-fullscreen-button"),
+  placeCount: $("place-count"), placeForm: $("place-form"), placeName: $("place-name"),
+  placeCategory: $("place-category"), placeNote: $("place-note"), placePhoto: $("place-photo"),
+  placePreview: $("place-photo-preview"), placeLocate: $("place-locate"), placeStatus: $("place-status"),
+  placeSearch: $("place-search"), placesList: $("places-list"), placesEmpty: $("places-empty"),
+  placesExportJson: $("places-export-json"), placesExportGpx: $("places-export-gpx"),
 };
 
 let entries = loadJson(STORAGE_KEYS.entries, []);
+let places = loadJson(STORAGE_KEYS.places, []);
+let placePoint = null;
+let placePhotoDataUrl = null;
 let settings = { ...DEFAULT_SETTINGS, ...loadJson(STORAGE_KEYS.settings, {}) };
 let latest = null;
 let watchId = null;
@@ -170,6 +180,51 @@ function renderLatest() {
   els.map.classList.remove("is-disabled");
   els.map.removeAttribute("aria-disabled");
   gpsMap.updatePosition(latest);
+}
+
+
+function persistPlaces() { saveJson(STORAGE_KEYS.places, places); }
+function escapeHtml(value) {
+  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+}
+function renderPlaces() {
+  const query = els.placeSearch.value.trim().toLowerCase();
+  const visible = places.filter((place) => !query || `${place.name} ${place.category} ${place.note}`.toLowerCase().includes(query));
+  els.placeCount.textContent = `${places.length} ${places.length === 1 ? "Ort" : "Orte"}`;
+  els.placesEmpty.hidden = visible.length > 0;
+  els.placesExportJson.disabled = places.length === 0;
+  els.placesExportGpx.disabled = places.length === 0;
+  els.placesList.innerHTML = visible.map((place) => `
+    <li class="place-card">
+      <img src="${place.photoDataUrl}" alt="Foto von ${escapeHtml(place.name)}" loading="lazy">
+      <div>
+        <strong>${escapeHtml(place.name)}</strong>
+        <span>${escapeHtml(place.category)} · ${new Date(place.capturedAt).toLocaleString("de-DE")}</span>
+        <code>${place.latitude.toFixed(6)}, ${place.longitude.toFixed(6)}</code>
+        ${place.note ? `<p>${escapeHtml(place.note)}</p>` : ""}
+        <div class="actions actions-compact">
+          <a class="button button-ghost" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${place.latitude}&mlon=${place.longitude}#map=17/${place.latitude}/${place.longitude}">Karte öffnen</a>
+          <button class="button button-danger" type="button" data-delete-place="${place.id}">Löschen</button>
+        </div>
+      </div>
+    </li>`).join("");
+  els.placesList.querySelectorAll("[data-delete-place]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const place = places.find((item) => item.id === button.dataset.deletePlace);
+      if (!place || !window.confirm(`Ort „${place.name}“ mit Foto wirklich löschen?`)) return;
+      places = places.filter((item) => item.id !== place.id);
+      persistPlaces(); renderPlaces();
+    });
+  });
+}
+function capturePlacePoint() {
+  if (!requireGeolocation()) return;
+  els.placeStatus.textContent = "Aktuelle Koordinaten werden ermittelt …";
+  navigator.geolocation.getCurrentPosition((position) => {
+    handlePosition(position);
+    placePoint = { ...latest };
+    els.placeStatus.textContent = `Koordinaten bereit: ${placePoint.latitude.toFixed(6)}, ${placePoint.longitude.toFixed(6)} (±${Math.round(placePoint.accuracy || 0)} m)`;
+  }, handleGeolocationError, geolocationOptions());
 }
 
 function renderHistory() {
@@ -633,6 +688,43 @@ els.minDistance.addEventListener("change", readSettingsFromForm);
 els.maxAccuracy.addEventListener("change", readSettingsFromForm);
 els.wakeLock.addEventListener("change", readSettingsFromForm);
 els.backgroundTracking.addEventListener("change", readSettingsFromForm);
+
+els.placeLocate.addEventListener("click", capturePlacePoint);
+els.placeSearch.addEventListener("input", renderPlaces);
+els.placePhoto.addEventListener("change", async () => {
+  const file = els.placePhoto.files?.[0];
+  if (!file) return;
+  try {
+    placePhotoDataUrl = await compressPhoto(file);
+    els.placePreview.src = placePhotoDataUrl;
+    els.placePreview.hidden = false;
+    if (!placePoint) capturePlacePoint();
+  } catch (error) {
+    placePhotoDataUrl = null;
+    els.placeStatus.textContent = `Foto konnte nicht verarbeitet werden: ${error.message || error}`;
+  }
+});
+els.placeForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const point = placePoint || latest;
+  if (!point) { els.placeStatus.textContent = "Bitte zuerst aktuelle Koordinaten holen."; capturePlacePoint(); return; }
+  try {
+    const place = createPlace({
+      name: els.placeName.value, category: els.placeCategory.value, note: els.placeNote.value,
+      latitude: point.latitude, longitude: point.longitude, accuracy: point.accuracy,
+      photoDataUrl: placePhotoDataUrl, capturedAt: new Date().toISOString(),
+    });
+    places = [place, ...places];
+    persistPlaces(); renderPlaces();
+    els.placeForm.reset(); els.placePreview.hidden = true; placePhotoDataUrl = null; placePoint = null;
+    els.placeStatus.textContent = `Ort „${place.name}“ mit Foto und Koordinaten gespeichert.`;
+    setMessage(`Spezialort „${place.name}“ gespeichert.`, "success");
+  } catch (error) {
+    els.placeStatus.textContent = `Ort konnte nicht gespeichert werden: ${error.message || error}`;
+  }
+});
+els.placesExportJson.addEventListener("click", () => download("gps-places.json", placesToJson(places), "application/json"));
+els.placesExportGpx.addEventListener("click", () => download("gps-places.gpx", placesToGpx(places), "application/gpx+xml"));
 els.cloudLogin.addEventListener("click", cloudLogin);
 els.cloudRegister.addEventListener("click", cloudRegister);
 els.cloudSync.addEventListener("click", runCloudSync);
@@ -676,6 +768,7 @@ applySettingsToForm();
 restoreCloudConfig();
 updateNetworkStatus();
 renderHistory();
+renderPlaces();
 if (!("geolocation" in navigator)) {
   els.locate.disabled = true;
   els.tracking.disabled = true;

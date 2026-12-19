@@ -87,3 +87,17 @@ test("normalisiert Hintergrund-Standorte des Community-Plugins", () => {
   assert.equal(isBackgroundAvailable({}), false);
   assert.equal(isBackgroundAvailable({ Capacitor: { Plugins: { BackgroundGeolocation: { addWatcher() {} } } } }), true);
 });
+
+import { createPlace, placesToGpx, placesToJson } from "../places.js";
+
+test("erstellt spezielle Orte mit Foto und exportiert sie", () => {
+  const place = createPlace({
+    name: "Aussicht", category: "Natur", note: "Test", latitude: 51.45,
+    longitude: 7.95, accuracy: 6, photoDataUrl: "data:image/jpeg;base64,abc",
+    capturedAt: "2026-12-19T12:00:00.000Z",
+  });
+  assert.equal(place.name, "Aussicht");
+  assert.match(placesToGpx([place]), /<wpt lat="51.45" lon="7.95">/);
+  assert.match(placesToJson([place]), /Aussicht/);
+  assert.throws(() => createPlace({ name: "X", latitude: 1, longitude: 2 }), /Foto fehlt/);
+});

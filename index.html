@@ -35,6 +35,7 @@
   <nav class="quick-nav" aria-label="Schnellnavigation">
     <a href="#position-heading">Position &amp; Karte</a>
     <a href="#history-panel">Verlauf</a>
+    <a href="#places-panel">Spezielle Orte</a>
     <a href="#settings-panel">Einstellungen</a>
     <a href="#cloud-panel">Cloud</a>
   </nav>
@@ -136,6 +137,31 @@
 
       <ol id="history-list" class="history" aria-label="Gespeicherte GPS-Punkte"></ol>
       <p id="history-empty" class="empty">Noch keine Punkte gespeichert. Starte das Tracking oder speichere einen einzelnen Standort.</p>
+    </section>
+
+    <section id="places-panel" class="panel" aria-labelledby="places-heading">
+      <div class="panel-head">
+        <div><p class="eyebrow">Foto-Orte</p><h2 id="places-heading">Spezielle Orte</h2></div>
+        <span id="place-count" class="pill">0 Orte</span>
+      </div>
+      <p class="hint">Aktuelle Koordinaten mit aktuellem Foto erfassen. Standort und Kamera werden nur nach deinem Klick abgefragt; Foto wird verkleinert und lokal gespeichert.</p>
+      <form id="place-form" class="form-grid">
+        <label>Name des Ortes<input id="place-name" required maxlength="80" placeholder="z. B. Aussichtspunkt"></label>
+        <label>Kategorie<select id="place-category"><option>Sehenswürdigkeit</option><option>Natur</option><option>Essen</option><option>Parkplatz</option><option>Treffpunkt</option><option>Sonstiges</option></select></label>
+        <label>Notiz<input id="place-note" maxlength="240" placeholder="Optional"></label>
+        <label>Aktuelles Foto aufnehmen<input id="place-photo" type="file" accept="image/*" capture="environment" required></label>
+        <img id="place-photo-preview" class="place-preview" alt="Foto-Vorschau" hidden>
+        <div class="actions actions-compact">
+          <button id="place-locate" class="button button-secondary" type="button">Aktuelle Koordinaten holen</button>
+          <button id="place-save" class="button button-primary" type="submit">Ort mit Foto speichern</button>
+          <button id="places-export-json" class="button button-ghost" type="button" disabled>Orte JSON</button>
+          <button id="places-export-gpx" class="button button-ghost" type="button" disabled>Orte GPX</button>
+        </div>
+        <p id="place-status" class="hint" role="status">Noch keine Koordinaten für den neuen Ort.</p>
+      </form>
+      <label>Orte suchen<input id="place-search" type="search" placeholder="Name, Kategorie oder Notiz"></label>
+      <ol id="places-list" class="places" aria-label="Gespeicherte spezielle Orte"></ol>
+      <p id="places-empty" class="empty">Noch keine speziellen Orte gespeichert.</p>
     </section>
 
     <section id="settings-panel" class="panel" aria-labelledby="settings-heading">
