@@ -73,3 +73,17 @@ test("gruppiert Kartenpunkte nach Tracking-Session", () => {
   assert.equal(groups[0].entries.length, 2);
   assert.equal(groups[1].sessionId, null);
 });
+
+import { isBackgroundAvailable, normalizeBackgroundLocation } from "../background.js";
+
+test("normalisiert Hintergrund-Standorte des Community-Plugins", () => {
+  const position = normalizeBackgroundLocation({
+    latitude: 51.45, longitude: 7.95, accuracy: 8, altitude: 120,
+    speed: 1.2, bearing: 90, time: 1797681454000,
+  });
+  assert.equal(position.coords.latitude, 51.45);
+  assert.equal(position.coords.heading, 90);
+  assert.equal(position.timestamp, 1797681454000);
+  assert.equal(isBackgroundAvailable({}), false);
+  assert.equal(isBackgroundAvailable({ Capacitor: { Plugins: { BackgroundGeolocation: { addWatcher() {} } } } }), true);
+});

@@ -1,1 +1,28 @@
-{"description":"Installierbare Multiplattform-PWA zum Anzeigen, Aufzeichnen und Exportieren von GPS-Koordinaten.","engines":{"node":">=20"},"name":"gps-logger","private":true,"scripts":{"cap:android":"npx cap open android","cap:ios":"npx cap open ios","cap:sync":"npx cap sync","check":"node --check app.js && node --check geo.js && node --check supabase-sync.js && node --check service-worker.js && node --check map.js","start":"python3 -m http.server 4173","test":"node --test"},"type":"module","version":"1.0.0"}
+{
+  "description": "Installierbare Multiplattform-PWA zum Anzeigen, Aufzeichnen und Exportieren von GPS-Koordinaten.",
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "gps-logger",
+  "private": true,
+  "scripts": {
+    "cap:android": "npx cap open android",
+    "cap:ios": "npx cap open ios",
+    "cap:sync": "npx cap sync",
+    "check": "node --check app.js && node --check geo.js && node --check supabase-sync.js && node --check service-worker.js && node --check map.js && node --check background.js",
+    "start": "python3 -m http.server 4173",
+    "test": "node --test",
+    "cap:add:android": "npx cap add android",
+    "android:debug": "npx cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "type": "module",
+  "version": "1.0.0",
+  "dependencies": {
+    "@capacitor-community/background-geolocation": "^1.0.0",
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/core": "^6.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}

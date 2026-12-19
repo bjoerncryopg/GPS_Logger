@@ -157,8 +157,12 @@
           <input id="setting-wake-lock" type="checkbox">
           <span>Bildschirm während des Trackings wach halten <small>(falls vom Gerät unterstützt)</small></span>
         </label>
+        <label class="checkbox">
+          <input id="setting-background-tracking" type="checkbox">
+          <span>Hintergrund-Prototyp in nativer App nutzen <small>(Android Foreground Service; im Browser Vordergrund-Fallback)</small></span>
+        </label>
       </div>
-      <p class="hint">Hinweis: Browser und PWA-Apps zeichnen zuverlässig im Vordergrund auf. Für dauerhaftes Hintergrund-Tracking ist der vorbereitete native Capacitor-Build der nächste Schritt.</p>
+      <p class="hint">Hinweis: Browser und PWA zeichnen nur im Vordergrund auf. Der Hintergrund-Prototyp läuft in der nativen Capacitor-App über @capacitor-community/background-geolocation mit sichtbarer Android-Benachrichtigung.</p>
     </section>
 
     <section id="cloud-panel" class="panel" aria-labelledby="cloud-heading">

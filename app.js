@@ -9,6 +9,7 @@ import {
 } from "./geo.js";
 import { SupabaseSync } from "./supabase-sync.js";
 import { GpsMap } from "./map.js";
+import { isBackgroundAvailable, startBackgroundWatcher, stopBackgroundWatcher } from "./background.js";
 
 const STORAGE_KEYS = {
   entries: "gps-logger.entries.v1",
@@ -20,6 +21,7 @@ const DEFAULT_SETTINGS = {
   minDistanceMeters: 5,
   maxAccuracyMeters: 100,
   wakeLock: true,
+  backgroundTracking: true,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -56,6 +58,7 @@ const els = {
   minDistance: $("setting-min-distance"),
   maxAccuracy: $("setting-max-accuracy"),
   wakeLock: $("setting-wake-lock"),
+  backgroundTracking: $("setting-background-tracking"),
   cloudUrl: $("supabase-url"),
   cloudKey: $("supabase-key"),
   cloudEmail: $("supabase-email"),
@@ -80,6 +83,7 @@ let entries = loadJson(STORAGE_KEYS.entries, []);
 let settings = { ...DEFAULT_SETTINGS, ...loadJson(STORAGE_KEYS.settings, {}) };
 let latest = null;
 let watchId = null;
+let backgroundWatcherId = null;
 let tracking = false;
 let sessionId = null;
 let sessionStartedAt = null;
@@ -336,8 +340,10 @@ function updateSessionTime() {
   els.sessionTime.textContent = formatDuration(Date.now() - sessionStartedAt);
 }
 
-function startTracking() {
-  if (!requireGeolocation() || tracking) return;
+async function startTracking() {
+  if (tracking) return;
+  const useBackground = settings.backgroundTracking && isBackgroundAvailable();
+  if (!useBackground && !requireGeolocation()) return;
   tracking = true;
   sessionId = globalThis.crypto?.randomUUID?.() || `session-${Date.now()}`;
   sessionStartedAt = Date.now();
@@ -349,6 +355,23 @@ function startTracking() {
   setMessage("Tracking aktiv. Punkte werden lokal gespeichert, sobald sie deinen Abstands- und Genauigkeitsregeln entsprechen.");
   void requestWakeLock();
 
+  if (useBackground) {
+    try {
+      backgroundWatcherId = await startBackgroundWatcher({
+        distanceFilter: settings.minDistanceMeters,
+        onLocation: (position) => handlePosition(position, { record: true }),
+        onError: (error) => {
+          setStatus("Hintergrund-Tracking Fehler", "error");
+          setMessage(`Hintergrund-Standort nicht verfügbar: ${error?.message || error}. Berechtigung in den Android-Einstellungen prüfen.`, "error");
+        },
+      });
+      setStatus("Hintergrund-Tracking aktiv", "live");
+      setMessage("Hintergrund-Prototyp aktiv: Aufzeichnung läuft über den Android Foreground Service weiter, auch bei gewechselter App oder ausgeschaltetem Bildschirm.", "success");
+      return;
+    } catch (error) {
+      setMessage(`Hintergrund-Plugin nicht startbar (${error?.message || error}); Vordergrund-Tracking wird verwendet.`, "error");
+    }
+  }
   watchId = navigator.geolocation.watchPosition(
     (position) => handlePosition(position, { record: true }),
     handleGeolocationError,
@@ -359,6 +382,8 @@ function startTracking() {
 function stopTracking({ keepMessage = false } = {}) {
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
+  if (backgroundWatcherId) void stopBackgroundWatcher(backgroundWatcherId);
+  backgroundWatcherId = null;
   tracking = false;
   sessionId = null;
   sessionStartedAt = null;
@@ -533,6 +558,7 @@ function applySettingsToForm() {
   els.minDistance.value = settings.minDistanceMeters;
   els.maxAccuracy.value = settings.maxAccuracyMeters;
   els.wakeLock.checked = settings.wakeLock;
+  els.backgroundTracking.checked = settings.backgroundTracking;
 }
 
 function readSettingsFromForm() {
@@ -540,6 +566,7 @@ function readSettingsFromForm() {
     minDistanceMeters: Math.max(0, Math.min(10_000, Number(els.minDistance.value) || 0)),
     maxAccuracyMeters: Math.max(1, Math.min(10_000, Number(els.maxAccuracy.value) || DEFAULT_SETTINGS.maxAccuracyMeters)),
     wakeLock: els.wakeLock.checked,
+    backgroundTracking: els.backgroundTracking.checked,
   };
   persistSettings();
   if (tracking && settings.wakeLock) void requestWakeLock();
@@ -605,6 +632,7 @@ els.clear.addEventListener("click", () => {
 els.minDistance.addEventListener("change", readSettingsFromForm);
 els.maxAccuracy.addEventListener("change", readSettingsFromForm);
 els.wakeLock.addEventListener("change", readSettingsFromForm);
+els.backgroundTracking.addEventListener("change", readSettingsFromForm);
 els.cloudLogin.addEventListener("click", cloudLogin);
 els.cloudRegister.addEventListener("click", cloudRegister);
 els.cloudSync.addEventListener("click", runCloudSync);
